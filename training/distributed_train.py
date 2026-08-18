@@ -6,27 +6,26 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset, DistributedSampler
 from transformers import AutoModelForSequenceClassification
-import pyarrow.parquet as pq
+from datasets import load_dataset
 
 class ParquetDataset(Dataset):
     def __init__(self, parquet_dir):
-        # In a real Hadoop/HDFS environment, this would read from the distributed file system.
-        # Here we simulate reading from the preprocessed parquet files.
-        self.table = pq.read_table(parquet_dir)
+        # We use HuggingFace datasets for memory-mapped lazy loading of large parquet files.
+        # This prevents OOM errors on the 2M+ records.
+        self.dataset = load_dataset("parquet", data_dir=parquet_dir, split="train")
         
     def __len__(self):
-        return self.table.num_rows
+        return len(self.dataset)
 
     def __getitem__(self, idx):
-        # Extract features and label
-        input_ids = self.table['input_ids'][idx].as_py()
-        label = self.table['label'][idx].as_py()
-        return torch.tensor(input_ids), torch.tensor(label)
+        item = self.dataset[idx]
+        return torch.tensor(item['input_ids']), torch.tensor(item['label'])
 
 def setup(rank, world_size):
     os.environ['MASTER_ADDR'] = 'localhost'
     os.environ['MASTER_PORT'] = '12355'
-    dist.init_process_group("gloo", rank=rank, world_size=world_size) # use nccl for GPU
+    backend = "nccl" if torch.cuda.is_available() else "gloo"
+    dist.init_process_group(backend, rank=rank, world_size=world_size)
 
 def cleanup():
     dist.destroy_process_group()

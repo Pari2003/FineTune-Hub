@@ -6,6 +6,20 @@ FineTune-Hub is an enterprise-grade machine learning pipeline designed for large
 
 ## Architecture Highlights
 
+```mermaid
+graph TD
+    A[(Raw Data / HDFS)] -->|PySpark| B(Preprocessing Layer)
+    B -->|Tokenization & Feature Extraction| C[Parquet Files]
+    C -->|Lazy Loading| D{PyTorch DDP Training}
+    D -->|GPU 1| E[Model Replica]
+    D -->|GPU N| F[Model Replica]
+    E -.-> G((Fine-Tuned Model))
+    F -.-> G
+    G -->|SparkML| H(Evaluation Layer)
+    H -->|Metrics OK| I(Vertex AI Model Registry)
+    I --> J[K8s Deployment / Vertex Endpoint]
+```
+
 This project demonstrates a production-ready architecture capable of handling 2M+ records efficiently:
 
 1. **Distributed Preprocessing (Apache Spark & Hadoop/HDFS)**:
