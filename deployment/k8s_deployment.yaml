@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finetune-hub-serving
+  labels:
+    app: finetune-hub
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: finetune-hub
+  template:
+    metadata:
+      labels:
+        app: finetune-hub
+    spec:
+      containers:
+      - name: finetune-hub-serving-container
+        image: gcr.io/YOUR_PROJECT_ID/finetune-hub:latest
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2"
+          limits:
+            memory: "8Gi"
+            cpu: "4"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: finetune-hub-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: finetune-hub
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: finetune-hub-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: finetune-hub-serving
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
